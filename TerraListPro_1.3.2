@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Terrarystyka Ranking TOP3</title>
+
+<style>
+body{
+  font-family:Arial;
+  background:#121212;
+  color:white;
+  margin:0;
+}
+
+header{
+  background:#2e7d32;
+  padding:14px;
+  text-align:center;
+  font-size:22px;
+}
+
+.container{padding:20px}
+
+input,button,select{
+  padding:6px;margin:4px;border-radius:6px;border:none
+}
+
+button{
+  background:#2e7d32;
+  color:white;
+  cursor:pointer
+}
+
+.card{
+  background:#222;
+  width:200px;
+  display:inline-block;
+  margin:6px;
+  padding:8px;
+  border-radius:10px;
+  text-align:center;
+}
+
+.owned{background:#1b5e20}
+
+.shopItem{
+  display:inline-block;
+  width:70px;
+  background:#333;
+  margin:5px;
+  padding:8px;
+  border-radius:10px;
+  text-align:center;
+}
+
+.avatar{font-size:32px}
+
+.admin{
+  background:#2b2b2b;
+  padding:10px;
+  border-radius:10px;
+  margin-bottom:15px;
+}
+
+.medal{font-size:20px}
+</style>
+</head>
+
+<body>
+
+<header>🦎 Terrarystyka — Ranking TOP 3</header>
+
+<div class="container">
+
+<!-- LOGOWANIE -->
+<div id="auth">
+<h3>Logowanie / Rejestracja</h3>
+<input id="login" placeholder="login">
+<input id="pass" type="password" placeholder="hasło">
+<button onclick="login()">Zaloguj</button>
+<button onclick="register()">Rejestracja</button>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+
+<h2>
+<span id="avatar" class="avatar">🦎</span>
+<b id="nick"></b>
+| ⭐ <span id="points">0</span>
+| 🏆 <span id="total">0</span>
+<button onclick="logout()">Wyloguj</button>
+</h2>
+
+<div id="adminPanel" class="admin" style="display:none">
+<h3>Panel moderatora</h3>
+<input id="spName" placeholder="Nazwa łacińska">
+<input id="spCat" placeholder="Kategoria">
+<input id="spPts" type="number" value="1">
+<button onclick="addSpecies()">Dodaj gatunek</button>
+</div>
+
+<h3>Kategoria</h3>
+<select id="filter" onchange="renderAnimals()">
+<option value="all">Wszystkie</option>
+</select>
+
+<h3>Sklep (10–250 pkt)</h3>
+<div id="shop"></div>
+
+<h3>Gatunki</h3>
+<div id="animals"></div>
+
+<h3>🏆 Ranking TOP 3</h3>
+<div id="ranking"></div>
+
+</div>
+</div>
+
+
+<script>
+
+/* ================= */
+/* DANE */
+/* ================= */
+
+let users=JSON.parse(localStorage.getItem("users")||"{}");
+let species=JSON.parse(localStorage.getItem("species")||"[]");
+let current=null;
+
+const $=id=>document.getElementById(id);
+
+function save(){
+ localStorage.setItem("users",JSON.stringify(users));
+ localStorage.setItem("species",JSON.stringify(species));
+}
+
+
+/* ================= */
+/* MODERATOR */
+/* ================= */
+
+if(!users["DWDP"]){
+ users["DWDP"]={pass:"Clash--123",owned:[],total:0,bought:[],avatar:"👑"};
+ save();
+}
+
+
+/* ================= */
+/* AUTH */
+/* ================= */
+
+function register(){
+ const u=$("login").value.trim();
+ const p=$("pass").value.trim();
+
+ if(!u||!p) return alert("Podaj dane");
+ if(users[u]) return alert("Login zajęty");
+
+ users[u]={pass:p,owned:[],total:0,bought:[],avatar:"🦎"};
+ save();
+ alert("Zarejestrowano");
+}
+
+function login(){
+ const u=$("login").value.trim();
+ const p=$("pass").value.trim();
+
+ if(!users[u]||users[u].pass!==p)
+   return alert("Błędne dane");
+
+ current=u;
+ start();
+}
+
+function logout(){
+ current=null;
+ $("app").style.display="none";
+ $("auth").style.display="block";
+}
+
+
+/* ================= */
+/* START */
+/* ================= */
+
+function start(){
+
+ $("auth").style.display="none";
+ $("app").style.display="block";
+
+ $("nick").textContent=current;
+ $("avatar").textContent=users[current].avatar;
+
+ $("adminPanel").style.display =
+   current==="DWDP"?"block":"none";
+
+ renderCategories();
+ renderAnimals();
+ renderShop();
+ updatePoints();
+}
+
+
+/* ================= */
+/* GATUNKI */
+/* ================= */
+
+function sortSpecies(){
+ species.sort((a,b)=>a.name.localeCompare(b.name));
+}
+
+function addSpecies(){
+ const name=$("spName").value.trim();
+ const cat=$("spCat").value.trim();
+ const pts=+$("spPts").value||1;
+
+ if(!name||!cat) return;
+
+ species.push({name,cat,pts});
+ sortSpecies();
+ save();
+
+ $("spName").value="";
+
+ renderCategories();
+ renderAnimals();
+}
+
+function renderCategories(){
+
+ const cats=[...new Set(species.map(s=>s.cat))];
+
+ $("filter").innerHTML='<option value="all">Wszystkie</option>';
+
+ cats.forEach(c=>{
+  const o=document.createElement("option");
+  o.textContent=c;
+  $("filter").appendChild(o);
+ });
+}
+
+function renderAnimals(){
+
+ sortSpecies();
+
+ const f=$("filter").value;
+ $("animals").innerHTML="";
+
+ species.forEach((s,i)=>{
+
+  if(f!=="all"&&s.cat!==f) return;
+
+  const owned=users[current].owned.includes(i);
+
+  const d=document.createElement("div");
+  d.className="card"+(owned?" owned":"");
+
+  d.innerHTML=`
+   <b>${s.name}</b><br>
+   ${s.cat}<br>
+   ${s.pts} pkt<br>
+   <button onclick="toggle(${i})">${owned?"Usuń":"Posiadam"}</button>
+  `;
+
+  $("animals").appendChild(d);
+ });
+}
+
+function toggle(i){
+ const o=users[current].owned;
+ const idx=o.indexOf(i);
+ idx>-1?o.splice(idx,1):o.push(i);
+ updatePoints();
+ save();
+ renderAnimals();
+}
+
+
+/* ================= */
+/* PUNKTY */
+/* ================= */
+
+function updatePoints(){
+
+ let sum=0;
+ users[current].owned.forEach(i=>{
+  if(species[i]) sum+=species[i].pts;
+ });
+
+ $("points").textContent=sum;
+
+ if(sum>users[current].total)
+   users[current].total=sum;
+
+ $("total").textContent=users[current].total;
+
+ save();
+ renderRanking();
+}
+
+
+/* ================= */
+/* SKLEP */
+/* ================= */
+
+const avatars=[
+"🦂","🕷️","🐸","🐍","🦎","🪲","🦗","🌿","🍄","🔥",
+"💎","⚡","🌙","🌟","🛡️","🧬","🐲","🌵","🦴","🍀",
+"🪨","🦠","🌋","🪄","🏆"
+];
+
+function renderShop(){
+
+ $("shop").innerHTML="";
+
+ avatars.forEach((a,i)=>{
+
+  const price=(i+1)*10;
+  const own=users[current].bought.includes(a);
+
+  const d=document.createElement("div");
+  d.className="shopItem";
+
+  d.innerHTML=`
+   <div style="font-size:26px">${a}</div>
+   ${price}<br>
+   ${own?
+   `<button onclick="setAvatar('${a}')">Ustaw</button>`:
+   `<button onclick="buy('${a}',${price})">Kup</button>`}
+  `;
+
+  $("shop").appendChild(d);
+ });
+}
+
+function buy(a,p){
+ if(users[current].total<p) return alert("Za mało pkt");
+ users[current].bought.push(a);
+ save();
+ renderShop();
+}
+
+function setAvatar(a){
+ users[current].avatar=a;
+ $("avatar").textContent=a;
+ save();
+}
+
+
+/* ================= */
+/* RANKING TOP 3 */
+/* ================= */
+
+function renderRanking(){
+
+ const medals=["🥇","🥈","🥉"];
+
+ const arr=Object.keys(users).map(u=>{
+
+  let active=0;
+  (users[u].owned||[]).forEach(i=>{
+   if(species[i]) active+=species[i].pts;
+  });
+
+  if(active>users[u].total)
+   users[u].total=active;
+
+  return {
+   name:u,
+   avatar:users[u].avatar,
+   active,
+   total:users[u].total
+  };
+ });
+
+ arr.sort((a,b)=>{
+  if(b.total!==a.total) return b.total-a.total;
+  return b.active-a.active;
+ });
+
+ $("ranking").innerHTML="";
+
+ arr.slice(0,3).forEach((x,i)=>{
+  $("ranking").innerHTML+=`
+  <div class="medal">
+  ${medals[i]} ${x.avatar} <b>${x.name}</b>
+  | ⭐ ${x.active}
+  | 🏆 ${x.total}
+  </div>`;
+ });
+}
+
+</script>
+</body>
+</html>
